@@ -1,6 +1,9 @@
 name: Windows x64
 on:
   pull_request:
+  push:
+    tags:
+      - 'v*-preview.*'
   release:
     types: [published]
   workflow_dispatch:
@@ -36,7 +39,7 @@ jobs:
 
   attach:
     needs: build
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    if: github.event_name == 'push' || github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     permissions:
       contents: write
     runs-on: windows-latest
@@ -48,7 +51,13 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || github.ref_name }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') { throw 'Invalid tag' }
-          gh release upload $env:RELEASE_TAG NexusOptimizer-Windows-x64.zip NexusOptimizer-Windows-x64.zip.sha256 --repo $env:GITHUB_REPOSITORY
+          $files = @('NexusOptimizer-Windows-x64.zip', 'NexusOptimizer-Windows-x64.zip.sha256')
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $notes = 'Предварительная версия для Windows 11 x64. Распакуйте архив целиком и запустите NexusOptimizer.exe. Включает .NET 10. Интерфейс проверен на Windows Server 2022. Применение и откат на Windows 11 требуют отдельной проверки.'
+            gh release create $env:RELEASE_TAG @files --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "NEXUS OPTIMIZER $env:RELEASE_TAG" --notes $notes
+          } else {
+            gh release upload $env:RELEASE_TAG @files --repo $env:GITHUB_REPOSITORY
+          }

@@ -199,11 +199,12 @@ public partial class MainViewModel : INotifyPropertyChanged
 
     ActionItem Rollback(string? id = null) => Do(id == null ? "RESTORE DEFAULTS" : "Откатить", async () =>
     {
-        var names = pending.Values.Where(c => id == null || c.Id == id).Select(c => $"{Catalog.All[c.Id].Name} → {c.Before}");
+        var plan = Transactions.RestorePlan(history, id);
+        var names = plan.Select(c => $"{Catalog.All[c.Id].Name} → {c.Before}");
         if (!Confirm("Восстановить значения из журнала?\n" + string.Join("\n", names))) return;
         try
         {
-            report = await Task.Run(() => transactions.Restore(id));
+            report = await Task.Run(() => transactions.Restore(id, plan));
             Tell(report + "\nДля обновления оболочки и игровых компонентов перезагрузите ПК.");
         }
         finally { await Scan(); }

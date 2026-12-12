@@ -143,11 +143,16 @@ public class Transactions(IPlatform system, string root)
         }
     }
 
-    public string Restore(string? id = null)
+    public static Change[] RestorePlan(IEnumerable<Batch> batches, string? id) =>
+        batches.SelectMany(batch => batch.Pending).Where(change => id == null || change.Id == id).ToArray();
+
+    public string Restore(string? id, IReadOnlyList<Change> confirmed)
     {
         using var exclusive = Lock();
         Guard();
         var history = History().ToList();
+        if (!RestorePlan(history.Select(h => h.Batch), id).SequenceEqual(confirmed))
+            throw new InvalidOperationException("Журнал изменился. Проверьте список повторно.");
         if (id == "ultimate" && history.Any(h => h.Batch.Pending.Any(c => c.Id == "parking")))
             throw new InvalidOperationException("Сначала верните Core Parking или выберите полный откат.");
         var report = new List<string>();

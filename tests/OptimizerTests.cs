@@ -59,6 +59,19 @@ public class OptimizerTests
     readonly Platform platform = new();
     Transactions Journal => new(platform, root);
     string Apply(params string[] ids) => Journal.Apply(Journal.Preview(ids), "Safe");
+    Change[] RestorePlan(string? id = null) => Transactions.RestorePlan(Journal.History().Select(h => h.Batch), id);
+    string Restore(string? id = null) => Journal.Restore(id, RestorePlan(id));
+
+    [TestMethod]
+    public void RestoreRejectsChangesAddedAfterConfirmation()
+    {
+        Apply("glass");
+        var plan = RestorePlan();
+        Apply("animation");
+        Assert.ThrowsException<InvalidOperationException>(() => Journal.Restore(null, plan));
+        CollectionAssert.AreEqual(new[] { "+glass", "+animation" }, platform.Writes);
+        Assert.AreEqual(2, RestorePlan().Length);
+    }
 
     [TestCleanup]
     public void Cleanup()
@@ -90,10 +103,10 @@ public class OptimizerTests
     public void RestoresKindsAndDeletesOnlyAbsentValues()
     {
         Apply("glass", "animation", "game");
-        Journal.Restore("glass");
+        Restore("glass");
         Assert.AreEqual(new Setting("DWord", "1"), platform.Values["glass"]);
         Assert.AreEqual(new Setting("String", "0"), platform.Values["animation"]);
-        Journal.Restore();
+        Restore();
         Assert.IsFalse(platform.Values.ContainsKey("game"));
         Assert.AreEqual(new Setting("String", "1"), platform.Values["animation"]);
         Assert.AreEqual(0, Journal.History().Single().Batch.Pending.Count);
@@ -148,8 +161,8 @@ public class OptimizerTests
     {
         Apply("game", "game");
         Apply("game");
-        Journal.Restore();
-        Journal.Restore();
+        Restore();
+        Restore();
         Assert.AreEqual(1, platform.Checkpoints);
         CollectionAssert.AreEqual(new[] { "+game", "-game" }, platform.Writes);
     }
@@ -169,11 +182,11 @@ public class OptimizerTests
         Apply("glass", "ultimate");
         Apply("parking");
         platform.Values["parking"] = new("AC", "50");
-        StringAssert.Contains(Journal.Restore(), "Конфликт");
+        StringAssert.Contains(Restore(), "Конфликт");
         Assert.AreEqual("1", platform.Values["glass"].Data);
         Assert.AreEqual("ultimate", platform.Values["ultimate"].Data);
         platform.Values["parking"] = new("AC", "100");
-        Journal.Restore();
+        Restore();
         Assert.AreEqual("original", platform.Values["ultimate"].Data);
     }
 
@@ -182,10 +195,10 @@ public class OptimizerTests
     {
         Apply("game");
         platform.Values["game"] = new("DWord", "2");
-        StringAssert.Contains(Journal.Restore(), "Конфликт");
+        StringAssert.Contains(Restore(), "Конфликт");
         Assert.AreEqual(1, Journal.History().Single().Batch.Pending.Count);
         platform.Values["game"] = new("DWord", "1");
-        Journal.Restore();
+        Restore();
         Assert.IsFalse(platform.Values.ContainsKey("game"));
     }
 
@@ -196,7 +209,7 @@ public class OptimizerTests
         Apply("ultimate", "parking");
         Apply("ultimate", "parking");
         Assert.AreEqual(1, platform.Checkpoints);
-        Journal.Restore();
+        Restore();
         Assert.AreEqual("20", platform.Values["parking"].Data);
         CollectionAssert.AreEqual(new[] { "+parking", "-parking" }, platform.Writes);
     }
@@ -205,8 +218,8 @@ public class OptimizerTests
     public void PowerDependsOnSelectedScheme()
     {
         Apply("parking", "ultimate");
-        Assert.ThrowsException<InvalidOperationException>(() => Journal.Restore("ultimate"));
-        Journal.Restore();
+        Assert.ThrowsException<InvalidOperationException>(() => Restore("ultimate"));
+        Restore();
         CollectionAssert.AreEqual(new[] { "+ultimate", "+parking", "-parking", "-ultimate" }, platform.Writes);
         Assert.AreEqual("20", platform.Values["parking"].Data);
         Assert.AreEqual("original", platform.Values["ultimate"].Data);

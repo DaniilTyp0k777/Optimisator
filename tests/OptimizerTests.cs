@@ -164,6 +164,20 @@ public class OptimizerTests
     }
 
     [TestMethod]
+    public void ConflictOnlyBlocksDependentSettingsAcrossBatches()
+    {
+        Apply("glass", "ultimate");
+        Apply("parking");
+        platform.Values["parking"] = new("AC", "50");
+        StringAssert.Contains(Journal.Restore(), "Конфликт");
+        Assert.AreEqual("1", platform.Values["glass"].Data);
+        Assert.AreEqual("ultimate", platform.Values["ultimate"].Data);
+        platform.Values["parking"] = new("AC", "100");
+        Journal.Restore();
+        Assert.AreEqual("original", platform.Values["ultimate"].Data);
+    }
+
+    [TestMethod]
     public void PreservesExternalChangesAndAllowsRetry()
     {
         Apply("game");

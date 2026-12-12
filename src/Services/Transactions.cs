@@ -154,13 +154,12 @@ public class Transactions(IPlatform system, string root)
         foreach (var (path, batch) in history)
         {
             if (!batch.Pending.Any(c => id == null || c.Id == id)) continue;
-            report.Add(Undo(path, batch, id));
-            if (batch.Pending.Any(c => id == null || c.Id == id)) break;
+            report.Add(Undo(path, batch, id, () => history.Any(h => h.Batch.Pending.Any(c => c.Id == "parking"))));
         }
         return report.Count == 0 ? "Нет активных изменений" : string.Join("\n", report);
     }
 
-    string Undo(string path, Batch batch, string? id)
+    string Undo(string path, Batch batch, string? id, Func<bool>? parkingPending = null)
     {
         var lines = new List<string>();
         foreach (var item in batch.Pending.AsEnumerable().Reverse().ToArray())
@@ -168,7 +167,7 @@ public class Transactions(IPlatform system, string root)
             if (id != null && item.Id != id) continue;
             try
             {
-                if (item.Id == "ultimate" && batch.Pending.Any(c => c.Id == "parking"))
+                if (item.Id == "ultimate" && (parkingPending?.Invoke() ?? batch.Pending.Any(c => c.Id == "parking")))
                     throw new IOException("Сначала восстановите Core Parking.");
                 var actual = system.Read(item);
                 if (actual != item.Before && actual != item.After) throw new IOException("Конфликт с внешним изменением");

@@ -23,12 +23,12 @@ public static class Catalog
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    public static readonly Dictionary<string,Tweak> All = Load();
+    public static readonly Dictionary<string, Tweak> All = Load();
     public static string[] Profile(string mode) => All.Values.Where(t => t.Risk != Risk.High &&
         (mode == "Safe" && t.EnabledByDefault || mode == "Gaming" && (t.EnabledByDefault || t.Id is "ultimate" or "parking")))
         .Select(t => t.Id).ToArray();
 
-    public static Dictionary<string,Tweak> Parse(string source)
+    public static Dictionary<string, Tweak> Parse(string source)
     {
         var items = JsonSerializer.Deserialize<Tweak[]>(source, Json) ?? throw new InvalidDataException();
         if (items.Length == 0 || items.Any(t => string.IsNullOrWhiteSpace(t.Id) ||
@@ -38,7 +38,7 @@ public static class Catalog
         return items.ToDictionary(t => t.Id);
     }
 
-    static Dictionary<string,Tweak> Load()
+    static Dictionary<string, Tweak> Load()
     {
         using var file = typeof(Catalog).Assembly.GetManifestResourceStream("NexusOptimizer.Configuration.tweaks.json");
         using var reader = new StreamReader(file!);
@@ -47,7 +47,23 @@ public static class Catalog
 }
 
 public record Preferences(string? Cs2 = null, string? Fortnite = null, string? Board = null,
-    string? Bios = null, string? Vendor = null, string Profile = "Safe", string Game = "Universal Gaming");
+    string? Bios = null, string? Vendor = null, string Profile = "Safe", string Game = "Universal Gaming")
+{
+    public static Preferences Load(string path)
+    {
+        var saved = File.Exists(path) ? Files.Read<Preferences>(path) : new();
+        return saved.Profile is "Safe" or "Gaming" or "Custom" ? saved : saved with { Profile = "Safe" };
+    }
+
+    public void SaveIfCurrent(string path, Preferences next)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var exclusive = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        if (Load(path) != this)
+            throw new InvalidOperationException("Настройки изменились в другом окне. Нажмите «Обновить» и повторите действие.");
+        Files.Save(path, next);
+    }
+}
 
 public static class Files
 {

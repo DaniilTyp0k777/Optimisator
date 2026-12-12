@@ -8,7 +8,7 @@ public record Candidate(string Path, long Bytes, DateTime Modified);
 
 public static class Cleanup
 {
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    [StructLayout(LayoutKind.Sequential)]
     struct BinInfo { public uint Size; public long Bytes; public long Items; }
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]

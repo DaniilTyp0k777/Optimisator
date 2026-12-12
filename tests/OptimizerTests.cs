@@ -242,11 +242,20 @@ public class OptimizerTests
         var machine = Machine.Scan(new());
         Assert.IsTrue(machine.OS.Contains("Windows"), machine.OS);
         Console.WriteLine(machine.OS);
-        Console.WriteLine(Power.Status());
+        Assert.AreNotEqual(Wmi.Unknown, machine.Ram);
+        Assert.IsFalse(Power.Status().StartsWith('@'));
         var windows = new WindowsPlatform();
         foreach (var id in Catalog.All.Keys.Where(id => id != "parking"))
             Assert.AreEqual(windows.Inspect(id).Before, windows.Read(windows.Inspect(id)));
         Assert.IsNotNull(Measurement.Take(new(), null, null));
         Assert.IsNotNull(Network.Interfaces());
+    }
+
+    [TestMethod]
+    public void CleanupPreviewReadsNativeRecycleBinOnX64()
+    {
+        var info = NexusOptimizer.Cleanup.Bin();
+        Assert.IsTrue(info.Bytes >= 0 && info.Count >= 0);
+        Assert.IsNotNull(NexusOptimizer.Cleanup.Scan());
     }
 }

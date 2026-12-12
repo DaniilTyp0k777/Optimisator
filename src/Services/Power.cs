@@ -32,7 +32,12 @@ public static class Power
         foreach (var name in root.GetSubKeyNames().Where(n => Guid.TryParse(n, out _)))
         {
             using var scheme = root.OpenSubKey(name);
-            var label = scheme?.GetValue("FriendlyName")?.ToString()?.Split(';').Last() ?? name;
+            var label = scheme?.GetValue("FriendlyName")?.ToString() ?? name;
+            if (label.StartsWith('@'))
+            {
+                var fields = label.Split([',', ';'], 3);
+                label = fields.Length == 3 ? fields[2].Trim() : name;
+            }
             plans.Add(Guid.Parse(name), label);
         }
         return plans;

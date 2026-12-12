@@ -89,6 +89,14 @@ public record Machine(string OS, string Cpu, string Gpu, string Ram, string Disk
         });
         double gb = memory.Sum(row => double.TryParse(row["Capacity"], out var bytes) ? bytes / 1073741824 : 0);
         var ram = gb > 0 ? $"{gb:0.#} ГБ • {memory.Count} мод." : Wmi.Unknown;
+        if (gb == 0)
+        {
+            var system = Wmi.Read("Win32_ComputerSystem", "TotalPhysicalMemory").FirstOrDefault();
+            if (long.TryParse(system.Value("TotalPhysicalMemory"), out var total) && total > 0)
+                ram = $"{total / 1073741824d:0.#} ГБ • данные Windows";
+            else if (long.TryParse(os.Value("TotalVisibleMemorySize"), out var visible) && visible > 0)
+                ram = $"{visible / 1048576d:0.#} ГБ доступно ОС";
+        }
         var tpm = Wmi.Read("Win32_Tpm", "SpecVersion,IsEnabled_InitialValue", @"root\CIMV2\Security\MicrosoftTpm").FirstOrDefault();
         var defender = Wmi.Read("MSFT_MpComputerStatus", "RealTimeProtectionEnabled", @"root\Microsoft\Windows\Defender").FirstOrDefault();
         var services = Wmi.Read("Win32_Service", "Name,State,DisplayName");

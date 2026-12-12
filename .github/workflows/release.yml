@@ -53,7 +53,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || github.ref_name }}
         run: |
-          if ($env:RELEASE_TAG -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') { throw 'Invalid tag' }
+          git check-ref-format "refs/tags/$env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0 -or $env:RELEASE_TAG.StartsWith('-')) { throw 'Invalid tag' }
           $files = @('NexusOptimizer-Windows-x64.zip', 'NexusOptimizer-Windows-x64.zip.sha256')
           if ($env:GITHUB_EVENT_NAME -eq 'push') {
             $notes = 'Предварительная версия для Windows 11 x64. Распакуйте архив целиком и запустите NexusOptimizer.exe. Включает .NET 10. Интерфейс проверен на Windows Server 2022. Применение и откат на Windows 11 требуют отдельной проверки.'

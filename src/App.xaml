@@ -1,0 +1,50 @@
+<Application x:Class="NexusOptimizer.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" StartupUri="MainWindow.xaml">
+ <Application.Resources>
+  <SolidColorBrush x:Key="Glow" Color="#8175FF"/>
+  <SolidColorBrush x:Key="Quiet" Color="#ADB6CC"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#292F42"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Margin" Value="0,10,9,0"/>
+   <Setter Property="Padding" Value="16,10"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Surface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="8">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#6457D8"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".65"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="CaretBrush" Value="White"/>
+   <Setter Property="Background" Value="#111522"/>
+   <Setter Property="BorderBrush" Value="#404762"/>
+   <Setter Property="Padding" Value="10,8"/>
+   <Setter Property="Margin" Value="0,8,0,0"/>
+   <Setter Property="MaxLength" Value="255"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Padding" Value="21,17"/>
+   <Setter Property="Background" Value="#191D2A"/>
+   <Setter Property="BorderBrush" Value="#2B3246"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="14"/>
+   <Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+ </Application.Resources>
+</Application>

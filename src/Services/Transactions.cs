@@ -47,7 +47,6 @@ public class Transactions(IPlatform system, string root)
 
     public void Log(string action, string result, Change? change = null, string? error = null)
     {
-        Directory.CreateDirectory(logs);
         var entry = new
         {
             Date = DateTimeOffset.Now,
@@ -57,7 +56,7 @@ public class Transactions(IPlatform system, string root)
             Error = error,
             Reboot = change != null && Catalog.All[change.Id].RequiresReboot
         };
-        File.AppendAllText(LogPath, JsonSerializer.Serialize(entry) + Environment.NewLine);
+        AuditFile.Append(LogPath, JsonSerializer.Serialize(entry));
     }
 
     public List<Change> Preview(IEnumerable<string> ids)

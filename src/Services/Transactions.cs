@@ -67,8 +67,6 @@ public class Transactions(IPlatform system, string root)
         foreach (var id in ids.Distinct().OrderBy(id => id == "ultimate" ? 0 : id == "parking" ? 2 : 1))
         {
             if (!Catalog.All.TryGetValue(id, out var t) || t.Risk == Risk.High) throw new InvalidDataException(id);
-            if (id == "ultimate" && active.Contains("parking") && !active.Contains("ultimate"))
-                throw new InvalidOperationException("Сначала отмените Core Parking для текущей схемы.");
             var change = system.Inspect(id);
             if (id == "parking" && plan.Any(c => c.Id == "ultimate"))
             {
@@ -77,6 +75,8 @@ public class Transactions(IPlatform system, string root)
                 continue;
             }
             if (change.Before == change.After) continue;
+            if (id == "ultimate" && active.Contains("parking"))
+                throw new InvalidOperationException("Сначала отмените Core Parking для текущей схемы.");
             if (active.Contains(id)) throw new InvalidOperationException($"{t.Name} уже есть в журнале. Проверьте откат.");
             plan.Add(change);
         }

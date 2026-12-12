@@ -176,6 +176,18 @@ public class OptimizerTests
     }
 
     [TestMethod]
+    public void RepeatingGamingOnExistingUltimatePlanPreservesParkingBackup()
+    {
+        platform.Values["ultimate"] = new("Plan", "ultimate");
+        Apply("ultimate", "parking");
+        Apply("ultimate", "parking");
+        Assert.AreEqual(1, platform.Checkpoints);
+        Journal.Restore();
+        Assert.AreEqual("20", platform.Values["parking"].Data);
+        CollectionAssert.AreEqual(new[] { "+parking", "-parking" }, platform.Writes);
+    }
+
+    [TestMethod]
     public void PowerDependsOnSelectedScheme()
     {
         Apply("parking", "ultimate");

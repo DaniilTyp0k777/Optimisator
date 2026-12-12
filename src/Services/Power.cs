@@ -19,21 +19,21 @@ public static class Power
 
     public static Guid Active()
     {
-        if (PowerGetActiveScheme(IntPtr.Zero,out var ptr) != 0) throw new IOException("Схема недоступна");
+        if (PowerGetActiveScheme(IntPtr.Zero, out var ptr) != 0) throw new IOException("Схема недоступна");
         try { return Marshal.PtrToStructure<Guid>(ptr); }
         finally { Marshal.FreeHGlobal(ptr); }
     }
 
-    static Dictionary<Guid,string> Plans()
+    static Dictionary<Guid, string> Plans()
     {
-        var plans = new Dictionary<Guid,string>();
+        var plans = new Dictionary<Guid, string>();
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes")
             ?? throw new IOException("Не удалось прочитать список схем");
-        foreach (var name in root.GetSubKeyNames().Where(n => Guid.TryParse(n,out _)))
+        foreach (var name in root.GetSubKeyNames().Where(n => Guid.TryParse(n, out _)))
         {
             using var scheme = root.OpenSubKey(name);
             var label = scheme?.GetValue("FriendlyName")?.ToString()?.Split(';').Last() ?? name;
-            plans.Add(Guid.Parse(name),label);
+            plans.Add(Guid.Parse(name), label);
         }
         return plans;
     }
@@ -41,37 +41,37 @@ public static class Power
     public static string Status()
     {
         var active = Active();
-        var boost = PowerReadACValueIndex(IntPtr.Zero,active,Processor,Boost,out var value) == 0 ?
+        var boost = PowerReadACValueIndex(IntPtr.Zero, active, Processor, Boost, out var value) == 0 ?
             (value == 0 ? "отключён политикой схемы" : $"индекс {value}") : Wmi.Unknown;
-        return $"{Plans().GetValueOrDefault(active,active.ToString())} • CPU Boost AC — {boost}";
+        return $"{Plans().GetValueOrDefault(active, active.ToString())} • CPU Boost AC — {boost}";
     }
 
     static Setting Minimum(Guid scheme)
     {
-        if (PowerReadACValueIndex(IntPtr.Zero,scheme,Processor,Parking,out var value) != 0)
+        if (PowerReadACValueIndex(IntPtr.Zero, scheme, Processor, Parking, out var value) != 0)
             throw new NotSupportedException("Core Parking недоступен для этой схемы");
-        return new("AC",value.ToString());
+        return new("AC", value.ToString());
     }
 
     public static Change Inspect(string id)
     {
         var active = Active();
-        if (id == "parking") return new(id,Minimum(active),new("AC","100"),active);
+        if (id == "parking") return new(id, Minimum(active), new("AC", "100"), active);
         var plans = Plans();
-        var target = plans.Keys.FirstOrDefault(k => k == Ultimate || k == Owned ||
-            plans[k].Equals("Ultimate Performance",StringComparison.OrdinalIgnoreCase) ||
-            plans[k].Equals("Максимальная производительность",StringComparison.OrdinalIgnoreCase));
+        var target = plans.Keys.OrderByDescending(k => k == active).FirstOrDefault(k => k == Ultimate || k == Owned ||
+            plans[k].Equals("Ultimate Performance", StringComparison.OrdinalIgnoreCase) ||
+            plans[k].Equals("Максимальная производительность", StringComparison.OrdinalIgnoreCase));
         bool create = target == Guid.Empty;
         if (create) target = Owned;
-        return new(id,new("Plan",active.ToString()),new("Plan",target.ToString()),target,create);
+        return new(id, new("Plan", active.ToString()), new("Plan", target.ToString()), target, create);
     }
 
     public static Setting Read(Change change) => change.Id == "parking" ?
-        Minimum(change.Scheme!.Value) : new("Plan",Active().ToString());
+        Minimum(change.Scheme!.Value) : new("Plan", Active().ToString());
 
     static void Run(string arguments)
     {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"powercfg.exe"),arguments)
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "powercfg.exe"), arguments)
         { UseShellExecute = false, CreateNoWindow = true };
         using var process = Process.Start(start) ?? throw new IOException("powercfg недоступен");
         process.WaitForExit();
@@ -84,7 +84,8 @@ public static class Power
         var scheme = change.Scheme!.Value;
         if (change.Id == "parking")
         {
-            if (!uint.TryParse(value.Data,out var percent) || percent > 100) throw new InvalidDataException();
+            if (!reverse && Active() != scheme) throw new IOException("Активная схема изменилась.");
+            if (!uint.TryParse(value.Data, out var percent) || percent > 100) throw new InvalidDataException();
             Run($"/setacvalueindex {scheme} {Processor} {Parking} {percent}");
             if (Active() == scheme) Run($"/setactive {scheme}");
             return;

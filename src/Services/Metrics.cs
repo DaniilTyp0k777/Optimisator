@@ -11,7 +11,7 @@ public record PingResult(DateTimeOffset Date, string Host, double Loss, double? 
 
 public static class Network
 {
-    public static string Interfaces() => string.Join("\n\n",NetworkInterface.GetAllNetworkInterfaces()
+    public static string Interfaces() => string.Join("\n\n", NetworkInterface.GetAllNetworkInterfaces()
         .Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
         .OrderByDescending(n => n.OperationalStatus == OperationalStatus.Up)
         .Select(n => $"{n.Name} • {n.OperationalStatus} • {n.Speed / 1000000} Мбит/с\n{n.Description}\nDNS   {string.Join(", ", n.GetIPProperties().DnsAddresses)}"));
@@ -27,7 +27,7 @@ public static class Network
         const int count = 10;
         for (int i = 0; i < count; i++)
         {
-            var reply = await ping.SendPingAsync(address,1000);
+            var reply = await ping.SendPingAsync(address, 1000);
             if (reply.Status == IPStatus.Success)
             {
                 times.Add(reply.RoundtripTime);
@@ -37,8 +37,8 @@ public static class Network
             else previous = null;
             await Task.Delay(150);
         }
-        return new(DateTimeOffset.Now,host,1 - times.Count / (double)count,
-            times.Count == 0 ? null : times.Average(),times.Count == 0 ? null : times.Max(),
+        return new(DateTimeOffset.Now, host, 1 - times.Count / (double)count,
+            times.Count == 0 ? null : times.Average(), times.Count == 0 ? null : times.Max(),
             deltas.Count == 0 ? null : deltas.Average());
     }
 }
@@ -50,26 +50,26 @@ public record Frames(double Fps, double Low, double Time, int Count)
         using var csv = new TextFieldParser(path);
         csv.SetDelimiters(",");
         var header = csv.ReadFields() ?? throw new InvalidDataException("Пустой CSV");
-        int column = Array.FindIndex(header,s => s is "MsBetweenPresents" or "msBetweenPresents" or "FrameTime");
+        int column = Array.FindIndex(header, s => s is "MsBetweenPresents" or "msBetweenPresents" or "FrameTime");
         if (column < 0) throw new InvalidDataException("Нужна колонка MsBetweenPresents или FrameTime (мс).");
-        var identity = new[] {"Application","ProcessID","SwapChainAddress"}.Select(s => Array.IndexOf(header,s)).Where(i => i >= 0).ToArray();
+        var identity = new[] { "Application", "ProcessID", "SwapChainAddress" }.Select(s => Array.IndexOf(header, s)).Where(i => i >= 0).ToArray();
         var values = new List<double>();
         string? stream = null;
         while (!csv.EndOfData)
         {
             var row = csv.ReadFields()!;
             if (row.Length != header.Length) throw new InvalidDataException("Повреждён CSV.");
-            var key = string.Join("|",identity.Select(i => row[i]));
+            var key = string.Join("|", identity.Select(i => row[i]));
             stream ??= key;
             if (stream != key) throw new InvalidDataException("Выберите запись одного процесса и одной цепочки вывода.");
             if (row[column] is "NA" or "") continue;
-            if (!double.TryParse(row[column],NumberStyles.Float,CultureInfo.InvariantCulture,out double value)
+            if (!double.TryParse(row[column], NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
                 || !double.IsFinite(value) || value < 0) throw new InvalidDataException("Некорректная длительность кадра.");
             if (value > 0) values.Add(value);
         }
         if (values.Count < 100) throw new InvalidDataException("Нужно от 100 кадров.");
         var slow = values.OrderDescending().Take((int)Math.Ceiling(values.Count / 100d)).Average();
-        return new(1000 / values.Average(),1000 / slow,values.Average(),values.Count);
+        return new(1000 / values.Average(), 1000 / slow, values.Average(), values.Count);
     }
     public override string ToString() => $"{Count} кадров • {Fps:F1} FPS • 1% low {Low:F1} • {Time:F2} мс";
 }
@@ -77,17 +77,17 @@ public record Frames(double Fps, double Low, double Time, int Count)
 public record Measurement(DateTimeOffset Date, string Profile, string Game, double? RamGb, double? Cpu, double? Gpu,
     PingResult? Ping, Frames? Frames)
 {
-    static double? Number(string? s) => double.TryParse(s,out var n) ? n : null;
+    static double? Number(string? s) => double.TryParse(s, out var n) ? n : null;
     public static Measurement Take(Preferences prefs, PingResult? ping, Frames? frames)
     {
-        var ram = Wmi.Read("Win32_OperatingSystem","TotalVisibleMemorySize,FreePhysicalMemory").FirstOrDefault();
+        var ram = Wmi.Read("Win32_OperatingSystem", "TotalVisibleMemorySize,FreePhysicalMemory").FirstOrDefault();
         var used = (Number(ram.Value("TotalVisibleMemorySize")) - Number(ram.Value("FreePhysicalMemory"))) / 1048576;
-        var cpu = Wmi.Read("Win32_PerfFormattedData_PerfOS_Processor","PercentProcessorTime",filter:"WHERE Name='_Total'").FirstOrDefault();
-        var engines = Wmi.Read("Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine","Name,UtilizationPercentage")
+        var cpu = Wmi.Read("Win32_PerfFormattedData_PerfOS_Processor", "PercentProcessorTime", filter: "WHERE Name='_Total'").FirstOrDefault();
+        var engines = Wmi.Read("Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine", "Name,UtilizationPercentage")
             .Where(r => r["Name"].Contains("engtype_3D") && r["Name"].Contains("luid_"))
             .GroupBy(r => r["Name"].Split("luid_").Last()).Select(g => g.Sum(r => Number(r["UtilizationPercentage"]) ?? 0)).ToList();
-        return new(DateTimeOffset.Now,prefs.Profile,prefs.Game,used,Number(cpu.Value("PercentProcessorTime")),
-            engines.Count == 0 ? null : Math.Min(100,engines.Max()),ping,frames);
+        return new(DateTimeOffset.Now, prefs.Profile, prefs.Game, used, Number(cpu.Value("PercentProcessorTime")),
+            engines.Count == 0 ? null : Math.Min(100, engines.Max()), ping, frames);
     }
     public override string ToString() => $"{Date.LocalDateTime:g} • {Profile} • {Game}\n" +
         $"RAM {RamGb?.ToString("F1") ?? "—"} ГБ   /   CPU {Cpu?.ToString("F0") ?? "—"}%   /   GPU 3D max {Gpu?.ToString("F0") ?? "—"}%\n" +
@@ -95,7 +95,7 @@ public record Measurement(DateTimeOffset Date, string Profile, string Game, doub
 
     public static string Processes()
     {
-        var rows = Wmi.Read("Win32_PerfFormattedData_PerfProc_Process","Name,IDProcess,PercentProcessorTime,WorkingSetPrivate");
+        var rows = Wmi.Read("Win32_PerfFormattedData_PerfProc_Process", "Name,IDProcess,PercentProcessorTime,WorkingSetPrivate");
         var lines = rows.Where(r => r["IDProcess"] != "0").OrderByDescending(r => Number(r["PercentProcessorTime"]))
             .ThenByDescending(r => Number(r["WorkingSetPrivate"])).Select(r =>
             {
@@ -111,6 +111,6 @@ public record Measurement(DateTimeOffset Date, string Profile, string Game, doub
                 };
                 return $"{name}  ·  PID {r["IDProcess"]}    CPU {Number(r["PercentProcessorTime"]) / Environment.ProcessorCount:F1}%   RAM {Number(r["WorkingSetPrivate"]) / 1048576:F0} МБ\n{purpose}";
             });
-        return rows.Count == 0 ? Wmi.Unknown : string.Join("\n\n",lines);
+        return rows.Count == 0 ? Wmi.Unknown : string.Join("\n\n", lines);
     }
 }

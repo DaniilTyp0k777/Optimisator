@@ -23,12 +23,12 @@ public static class Catalog
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    public static readonly Dictionary<string,Tweak> All = Load();
+    public static readonly Dictionary<string, Tweak> All = Load();
     public static string[] Profile(string mode) => All.Values.Where(t => t.Risk != Risk.High &&
         (mode == "Safe" && t.EnabledByDefault || mode == "Gaming" && (t.EnabledByDefault || t.Id is "ultimate" or "parking")))
         .Select(t => t.Id).ToArray();
 
-    public static Dictionary<string,Tweak> Parse(string source)
+    public static Dictionary<string, Tweak> Parse(string source)
     {
         var items = JsonSerializer.Deserialize<Tweak[]>(source, Json) ?? throw new InvalidDataException();
         if (items.Length == 0 || items.Any(t => string.IsNullOrWhiteSpace(t.Id) ||
@@ -38,7 +38,7 @@ public static class Catalog
         return items.ToDictionary(t => t.Id);
     }
 
-    static Dictionary<string,Tweak> Load()
+    static Dictionary<string, Tweak> Load()
     {
         using var file = typeof(Catalog).Assembly.GetManifestResourceStream("NexusOptimizer.Configuration.tweaks.json");
         using var reader = new StreamReader(file!);

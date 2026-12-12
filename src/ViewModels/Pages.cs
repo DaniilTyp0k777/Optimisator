@@ -12,17 +12,17 @@ public partial class MainViewModel
     readonly Field host = new("Адрес сервера или шлюза");
     PingResult? ping;
     Frames? frames;
-    readonly string measurements = Path.Combine(Files.Root,"measurements.json");
+    readonly string measurements = Path.Combine(Files.Root, "measurements.json");
     List<Candidate>? files;
-    (long Bytes,long Count)? bin;
-    readonly string verified = Path.Combine(Files.Root,"bios.json");
+    (long Bytes, long Count)? bin;
+    readonly string verified = Path.Combine(Files.Root, "bios.json");
     string? comparison;
 
-    ActionItem GamePath(string exe,string label) => Do(label,async () =>
+    ActionItem GamePath(string exe, string label) => Do(label, async () =>
     {
         var dialog = new OpenFileDialog { Filter = $"{exe}|{exe}" };
         if (dialog.ShowDialog() != true) return;
-        if (!GamesFinder.Valid(dialog.FileName,exe)) throw new InvalidDataException("Выберите локальный файл " + exe);
+        if (!GamesFinder.Valid(dialog.FileName, exe)) throw new InvalidDataException("Выберите локальный файл " + exe);
         Save(exe == GamesFinder.Cs2 ? prefs with { Cs2 = dialog.FileName } : prefs with { Fortnite = dialog.FileName });
         await Scan();
     });
@@ -30,7 +30,7 @@ public partial class MainViewModel
     List<object> Gaming(Machine pc)
     {
         var actions = new[] { "Counter-Strike 2", "Fortnite", "Universal Gaming" }.Select(name =>
-            Click(name,() => Save(prefs with { Game = name }),prefs.Game == name));
+            Click(name, () => Save(prefs with { Game = name }), prefs.Game == name));
         var tips = prefs.Game switch
         {
             "Counter-Strike 2" => "GTX 1070 • сравните Reflex On и Off в одинаковой сцене. Начните с низкого MSAA, уменьшите детализацию частиц при упоре в GPU. Для проверки 1% low повторите один и тот же демофайл.",
@@ -61,25 +61,25 @@ public partial class MainViewModel
                 Click("Скрыть список",() => { services = processes = null; Display(); }))
         };
         if (processes != null || services != null)
-            result.Add(new Block("ТОЛЬКО ЧТЕНИЕ",processes == null ? "Службы" : "Процессы",processes ?? services!));
+            result.Add(new Block("ТОЛЬКО ЧТЕНИЕ", processes == null ? "Службы" : "Процессы", processes ?? services!));
         result.AddRange(Catalog.All.Values.Where(t => t.Category == "System").Select(TweakCard));
         return result;
     }
 
     static void NvidiaPanel()
     {
-        var panel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"NVIDIA Corporation\Control Panel Client\nvcplui.exe");
+        var panel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"NVIDIA Corporation\Control Panel Client\nvcplui.exe");
         if (File.Exists(panel)) Launch(panel);
-        else Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),
+        else Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"),
             @"shell:AppsFolder\NVIDIACorp.NVIDIAControlPanel_56jybvy8sckqj!NVIDIACorp.NVIDIAControlPanel");
     }
 
     static async Task<string> NvidiaStatus()
     {
-        var path = Path.Combine(Environment.SystemDirectory,"nvidia-smi.exe");
+        var path = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
         if (!File.Exists(path)) return "nvidia-smi недоступен. Проверьте датчики в ПО производителя.";
-        using var p = Process.Start(new ProcessStartInfo(path,"--query-gpu=name,pstate,temperature.gpu,clocks.gr --format=csv")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        using var p = Process.Start(new ProcessStartInfo(path, "--query-gpu=name,pstate,temperature.gpu,clocks.gr --format=csv")
+        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
         var output = await p.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
         if (p.ExitCode != 0) throw new IOException("Не удалось получить показания NVIDIA.");
         return output;
@@ -124,19 +124,19 @@ public partial class MainViewModel
         foreach (var group in files.GroupBy(f => Path.GetDirectoryName(f.Path)!))
         {
             var selectedFiles = group.ToArray();
-            output.Add(new Block("TEMP",group.Key,$"{group.Count()} файлов • {group.Sum(f => f.Bytes)/1048576d:F2} МБ\n" +
-                string.Join("\n",group.Select(f => $"{Path.GetFileName(f.Path)}   {f.Bytes/1024d:N1} КБ")),
-                Do("В корзину",async () =>
+            output.Add(new Block("TEMP", group.Key, $"{group.Count()} файлов • {group.Sum(f => f.Bytes) / 1048576d:F2} МБ\n" +
+                string.Join("\n", group.Select(f => $"{Path.GetFileName(f.Path)}   {f.Bytes / 1024d:N1} КБ")),
+                Do("В корзину", async () =>
                 {
                     if (!Confirm($"Переместить показанные файлы ({selectedFiles.Length}) в корзину? RESTORE DEFAULTS не возвращает файлы.")) return;
                     await Task.Run(transactions.Checkpoint);
-                    try { Tell(Cleanup.Recycle(selectedFiles,transactions)); }
+                    try { Tell(Cleanup.Recycle(selectedFiles, transactions)); }
                     finally { await PreviewFiles(); }
                 })));
         }
-        if (files.Count == 0) output.Add(new Block("TEMP","Подходящих файлов нет","Недоступные папки пропущены."));
-        output.Add(new Block("НЕОБРАТИМО","Корзина",$"{bin.Value.Count} объектов • {bin.Value.Bytes/1048576d:N1} МБ на всех дисках. Очистка удаляет также ваши прежние файлы.",
-            Open("Просмотреть корзину","shell:RecycleBinFolder"),Do("Очистить корзину",async () =>
+        if (files.Count == 0) output.Add(new Block("TEMP", "Подходящих файлов нет", "Недоступные папки пропущены."));
+        output.Add(new Block("НЕОБРАТИМО", "Корзина", $"{bin.Value.Count} объектов • {bin.Value.Bytes / 1048576d:N1} МБ на всех дисках. Очистка удаляет также ваши прежние файлы.",
+            Open("Просмотреть корзину", "shell:RecycleBinFolder"), Do("Очистить корзину", async () =>
             {
                 if (Cleanup.Bin() != bin) throw new IOException("Содержимое изменилось. Повторите сканирование.");
                 if (!Confirm("Безвозвратно удалить ВСЁ содержимое корзины на всех дисках? Точка восстановления не возвращает личные файлы.")) return;
@@ -145,9 +145,9 @@ public partial class MainViewModel
                 try
                 {
                     Cleanup.EmptyBin();
-                    transactions.Log("Очистка корзины",$"Осталось объектов — {Cleanup.Bin().Count}");
+                    transactions.Log("Очистка корзины", $"Осталось объектов — {Cleanup.Bin().Count}");
                 }
-                catch (Exception e) { transactions.Log("Корзина","Ошибка",error:e.Message); throw; }
+                catch (Exception e) { transactions.Log("Корзина", "Ошибка", error: e.Message); throw; }
                 finally { await PreviewFiles(); }
             })));
         return output;
@@ -175,9 +175,9 @@ public partial class MainViewModel
                     Display();
                 },true))
         };
-        if (list.Count >= 2) result.Add(new Overview([new("ПРЕДЫДУЩИЙ","До",list[^2].ToString())],[new("ПОСЛЕДНИЙ","После",list[^1].ToString())]));
-        else if (list.Count == 1) result.Add(new Block("ПЕРВЫЙ ЗАМЕР","До",list[0].ToString()));
-        result.AddRange(list.AsEnumerable().Reverse().Skip(2).Select(m => new Block("ИСТОРИЯ",m.Game,m.ToString())));
+        if (list.Count >= 2) result.Add(new Overview([new("ПРЕДЫДУЩИЙ", "До", list[^2].ToString())], [new("ПОСЛЕДНИЙ", "После", list[^1].ToString())]));
+        else if (list.Count == 1) result.Add(new Block("ПЕРВЫЙ ЗАМЕР", "До", list[0].ToString()));
+        result.AddRange(list.AsEnumerable().Reverse().Skip(2).Select(m => new Block("ИСТОРИЯ", m.Game, m.ToString())));
         return result;
     }
 

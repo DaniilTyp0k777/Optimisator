@@ -1,0 +1,252 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Text.Json;
+
+namespace NexusOptimizer.Tests;
+
+[TestClass]
+public class OptimizerTests
+{
+    class Platform : IPlatform
+    {
+        public bool Supported { get; set; } = true;
+        public bool Elevated { get; set; } = true;
+        public bool DenyRestore { get; set; }
+        public string? FailAfter { get; set; }
+        public string? Ignore { get; set; }
+        public int Checkpoints { get; private set; }
+        public List<string> Writes { get; } = [];
+        public Dictionary<string, Setting> Values { get; } = new()
+        {
+            ["glass"] = new("DWord", "1"),
+            ["animation"] = new("String", "1"),
+            ["ultimate"] = new("Plan", "original"),
+            ["parking"] = new("AC", "20")
+        };
+        public string Checkpoint()
+        {
+            if (DenyRestore) throw new IOException("unverified");
+            return (++Checkpoints).ToString();
+        }
+
+        public Change Inspect(string id)
+        {
+            Setting target = id switch
+            {
+                "game" => new("DWord", "1"),
+                "animation" => new("String", "0"),
+                "ultimate" => new("Plan", "ultimate"),
+                "parking" => new("AC", "100"),
+                _ => new("DWord", "0")
+            };
+            return new(id, Values.GetValueOrDefault(id, new("Absent", "")), target);
+        }
+
+        public Setting Read(Change c) => Inspect(c.Id).Before;
+
+        public void Write(Change c, bool reverse)
+        {
+            if (Checkpoints == 0) throw new InvalidOperationException();
+            Writes.Add((reverse ? "-" : "+") + c.Id);
+            if (Ignore == c.Id) return;
+            var value = reverse ? c.Before : c.After;
+            if (value.Type == "Absent") Values.Remove(c.Id);
+            else Values[c.Id] = value;
+            if (!reverse && c.Id == FailAfter) throw new IOException("partial");
+        }
+    }
+
+    readonly string root = Path.Combine(Path.GetTempPath(), "NexusTests", Guid.NewGuid().ToString());
+    readonly Platform platform = new();
+    Transactions Journal => new(platform, root);
+    string Apply(params string[] ids) => Journal.Apply(Journal.Preview(ids), "Safe");
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+
+    [TestMethod]
+    public void PreviewIsReadOnly()
+    {
+        Assert.AreEqual(3, Journal.Preview(Catalog.Profile("Safe")).Count);
+        Assert.IsFalse(Directory.Exists(root));
+        Assert.AreEqual(0, platform.Checkpoints);
+        Assert.AreEqual(0, platform.Writes.Count);
+    }
+
+    [TestMethod]
+    public void PersistedSnapshotIncludesValuesAndPoint()
+    {
+        Apply("glass", "game");
+        var saved = Journal.History().Single().Batch;
+        Assert.AreEqual(2, saved.Pending.Count);
+        Assert.AreEqual("1", saved.RestorePoint);
+        Assert.AreEqual(new Setting("DWord", "1"), saved.Original.First().Before);
+        Assert.IsTrue(File.ReadAllText(Journal.LogPath).Contains("glass"));
+    }
+
+    [TestMethod]
+    public void RestoresKindsAndDeletesOnlyAbsentValues()
+    {
+        Apply("glass", "animation", "game");
+        Journal.Restore("glass");
+        Assert.AreEqual(new Setting("DWord", "1"), platform.Values["glass"]);
+        Assert.AreEqual(new Setting("String", "0"), platform.Values["animation"]);
+        Journal.Restore();
+        Assert.IsFalse(platform.Values.ContainsKey("game"));
+        Assert.AreEqual(new Setting("String", "1"), platform.Values["animation"]);
+        Assert.AreEqual(0, Journal.History().Single().Batch.Pending.Count);
+    }
+
+    [TestMethod]
+    public void DeniesNonAdmin()
+    {
+        platform.Elevated = false;
+        Assert.ThrowsException<UnauthorizedAccessException>(() => Apply("game"));
+        Assert.AreEqual(0, platform.Checkpoints);
+        Assert.AreEqual(0, platform.Writes.Count);
+    }
+
+    [TestMethod]
+    public void DeniesUnsupportedSystem()
+    {
+        platform.Supported = false;
+        Assert.ThrowsException<PlatformNotSupportedException>(() => Apply("game"));
+        Assert.AreEqual(0, platform.Writes.Count);
+    }
+
+    [TestMethod]
+    public void RequiresVerifiedCheckpoint()
+    {
+        platform.DenyRestore = true;
+        Assert.ThrowsException<IOException>(() => Apply("game"));
+        Assert.AreEqual(0, platform.Writes.Count);
+        Assert.AreEqual(0, Journal.History().Count());
+    }
+
+    [TestMethod]
+    public void PartialWriteRollsBackInReverseAndStops()
+    {
+        platform.FailAfter = "game";
+        Assert.ThrowsException<InvalidOperationException>(() => Apply("glass", "game", "animation"));
+        CollectionAssert.AreEqual(new[] { "+glass", "+game", "-game", "-glass" }, platform.Writes);
+        Assert.AreEqual("1", platform.Values["glass"].Data);
+        Assert.IsFalse(platform.Values.ContainsKey("game"));
+    }
+
+    [TestMethod]
+    public void DetectsUnsuccessfulWrites()
+    {
+        platform.Ignore = "animation";
+        Assert.ThrowsException<InvalidOperationException>(() => Apply("glass", "animation"));
+        Assert.AreEqual("1", platform.Values["glass"].Data);
+    }
+
+    [TestMethod]
+    public void RepeatingApplyAndRestoreIsIdempotent()
+    {
+        Apply("game", "game");
+        Apply("game");
+        Journal.Restore();
+        Journal.Restore();
+        Assert.AreEqual(1, platform.Checkpoints);
+        CollectionAssert.AreEqual(new[] { "+game", "-game" }, platform.Writes);
+    }
+
+    [TestMethod]
+    public void RejectsStaleConfirmation()
+    {
+        var plan = Journal.Preview(["glass"]);
+        platform.Values["glass"] = new("DWord", "0");
+        Assert.ThrowsException<InvalidOperationException>(() => Journal.Apply(plan, "Safe"));
+        Assert.AreEqual(0, platform.Writes.Count);
+    }
+
+    [TestMethod]
+    public void PreservesExternalChangesAndAllowsRetry()
+    {
+        Apply("game");
+        platform.Values["game"] = new("DWord", "2");
+        StringAssert.Contains(Journal.Restore(), "Конфликт");
+        Assert.AreEqual(1, Journal.History().Single().Batch.Pending.Count);
+        platform.Values["game"] = new("DWord", "1");
+        Journal.Restore();
+        Assert.IsFalse(platform.Values.ContainsKey("game"));
+    }
+
+    [TestMethod]
+    public void PowerDependsOnSelectedScheme()
+    {
+        Apply("parking", "ultimate");
+        Assert.ThrowsException<InvalidOperationException>(() => Journal.Restore("ultimate"));
+        Journal.Restore();
+        CollectionAssert.AreEqual(new[] { "+ultimate", "+parking", "-parking", "-ultimate" }, platform.Writes);
+        Assert.AreEqual("20", platform.Values["parking"].Data);
+        Assert.AreEqual("original", platform.Values["ultimate"].Data);
+    }
+
+    [TestMethod]
+    public void CatalogRejectsMissingFieldsAndInvalidDefaults()
+    {
+        Assert.ThrowsException<JsonException>(() => Catalog.Parse("[{}]"));
+        var t = Catalog.All["game"] with { Risk = Risk.High };
+        Assert.ThrowsException<InvalidDataException>(() => Catalog.Parse(JsonSerializer.Serialize(new[] { t })));
+        Assert.IsTrue(Catalog.Profile("Safe").All(id => Catalog.All[id].Risk == Risk.Low));
+        Assert.AreEqual(0, Catalog.Profile("Custom").Length);
+    }
+
+    [TestMethod]
+    [DataRow("WinDefend")]
+    [DataRow("wuauserv")]
+    [DataRow("MpsSvc")]
+    [DataRow("FACEITService")]
+    [DataRow("vgc")]
+    [DataRow("vgk")]
+    [DataRow("EasyAntiCheat_EOS")]
+    [DataRow("BEService")]
+    [DataRow("Steam Client Service")]
+    public void ServiceAndDriverNamesAreNeverActions(string name)
+    {
+        Assert.IsTrue(Machine.Protected(name));
+        Assert.ThrowsException<InvalidDataException>(() => Apply(name));
+        Assert.AreEqual(0, platform.Writes.Count);
+    }
+
+    [TestMethod]
+    public void RequiresExactBoardVendorAndVersion()
+    {
+        Assert.IsNull(BiosGuide.Match("MSI", "Z390-A PRO MAX", "1"));
+        Assert.IsNull(BiosGuide.Match("ASUS", "Z390-A PRO", "1"));
+        Assert.IsNull(BiosGuide.Match("MSI", "Z390-A PRO", ""));
+        Assert.IsNotNull(BiosGuide.Match("MSI", "Z390-A PRO (MS-7B98)", "1"));
+        Assert.IsNotNull(BiosGuide.Match("Gigabyte", "Z390 GAMING X-CF", "F10"));
+    }
+
+    [TestMethod]
+    public void FrameTimesProduceWeightedAverageAndSlowTail()
+    {
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "sample.csv");
+        File.WriteAllLines(path, ["Application,MsBetweenPresents", .. Enumerable.Repeat("cs2.exe,10", 99), "cs2.exe,20"]);
+        var frames = Frames.Import(path);
+        Assert.AreEqual(50d, frames.Low);
+        Assert.AreEqual(1000 / 10.1, frames.Fps, .001);
+        File.AppendAllText(path, "another.exe,20\n");
+        Assert.ThrowsException<InvalidDataException>(() => Frames.Import(path));
+    }
+
+    [TestMethod]
+    public void ReadOnlyWindowsIntegration()
+    {
+        var machine = Machine.Scan(new());
+        Assert.IsTrue(machine.OS.Contains("Windows"), machine.OS);
+        Console.WriteLine(machine.OS);
+        Console.WriteLine(Power.Status());
+        var windows = new WindowsPlatform();
+        foreach (var id in Catalog.All.Keys.Where(id => id != "parking"))
+            Assert.AreEqual(windows.Inspect(id).Before, windows.Read(windows.Inspect(id)));
+        Assert.IsNotNull(Measurement.Take(new(), null, null));
+        Assert.IsNotNull(Network.Interfaces());
+    }
+}

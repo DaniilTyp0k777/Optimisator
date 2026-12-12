@@ -13,7 +13,7 @@ public record Block(string Tag, string Title, string Detail, params ActionItem[]
 }
 public record Hero(string Caption, string Title, string Body, ActionItem Action);
 public record Overview(Block[] Left, Block[] Right);
-public class Field(string label,string? value = null)
+public class Field(string label, string? value = null)
 {
     public string Label { get; } = label;
     public string Value { get; set; } = value ?? "";
@@ -40,12 +40,12 @@ public partial class MainViewModel : INotifyPropertyChanged
     ];
     readonly WindowsPlatform system = new();
     readonly Transactions transactions;
-    readonly string settings = Path.Combine(Files.Root,"settings.json");
+    readonly string settings = Path.Combine(Files.Root, "settings.json");
     readonly HashSet<string> custom = [];
-    readonly Dictionary<string,Change> state = [];
-    readonly Dictionary<string,string> unavailable = [];
+    readonly Dictionary<string, Change> state = [];
+    readonly Dictionary<string, string> unavailable = [];
     readonly List<Batch> history = [];
-    readonly Dictionary<string,Change> pending = [];
+    readonly Dictionary<string, Change> pending = [];
     Preferences prefs = new();
     Machine? computer;
     string power = Wmi.Unknown;
@@ -69,16 +69,16 @@ public partial class MainViewModel : INotifyPropertyChanged
     public string Status { get; private set; } = "Подготовка";
     public List<object> Content { get; private set; } = [];
     public event PropertyChangedEventHandler? PropertyChanged;
-    void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this,new(name));
+    void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
 
     public MainViewModel()
     {
         selected = Pages[0];
-        transactions = new(system,Files.Root);
+        transactions = new(system, Files.Root);
         Refresh = Do("Обновить", Scan);
     }
 
-    ActionItem Do(string label, Func<Task> run,bool primary = false) => new(label,async () =>
+    ActionItem Do(string label, Func<Task> run, bool primary = false) => new(label, async () =>
     {
         if (Busy) return;
         Busy = true;
@@ -94,7 +94,7 @@ public partial class MainViewModel : INotifyPropertyChanged
         catch (Exception e)
         {
             Status = "Операция прервана • " + e.Message;
-            MessageBox.Show(e.Message,"NEXUS OPTIMIZER",MessageBoxButton.OK,MessageBoxImage.Warning);
+            MessageBox.Show(e.Message, "NEXUS OPTIMIZER", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -103,22 +103,24 @@ public partial class MainViewModel : INotifyPropertyChanged
             Notify(nameof(Busy));
             Notify(nameof(Ready));
         }
-    },primary);
+    }, primary);
 
-    ActionItem Click(string label, Action run,bool primary = false) =>
-        Do(label,() => { run(); return Task.CompletedTask; },primary);
-    ActionItem Go(string label,string page) => Click(label,() => Selected = Pages.Single(p => p.Name == page));
-    ActionItem Open(string label,string target) => Click(label,() => Launch(target));
+    ActionItem Click(string label, Action run, bool primary = false) =>
+        Do(label, () => { run(); return Task.CompletedTask; }, primary);
+    ActionItem Go(string label, string page) => Click(label, () => Selected = Pages.Single(p => p.Name == page));
+    ActionItem Open(string label, string target) => Click(label, () => Launch(target));
     static void Launch(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-    static void Tell(string text) => MessageBox.Show(text,"NEXUS OPTIMIZER",MessageBoxButton.OK,MessageBoxImage.Information);
-    static bool Confirm(string text) => MessageBox.Show(text,"Подтверждение • NEXUS",MessageBoxButton.YesNo,
-        MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes;
+    static void Tell(string text) => MessageBox.Show(text, "NEXUS OPTIMIZER", MessageBoxButton.OK, MessageBoxImage.Information);
+    static bool Confirm(string text) => MessageBox.Show(text, "Подтверждение • NEXUS", MessageBoxButton.YesNo,
+        MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     async Task Scan()
     {
         await Task.Run(() =>
         {
             prefs = File.Exists(settings) ? Files.Read<Preferences>(settings) : new();
+            if (prefs.Profile is not ("Safe" or "Gaming" or "Custom"))
+                prefs = prefs with { Profile = "Safe" };
             computer = Machine.Scan(prefs);
             try { power = Power.Status(); }
             catch (Exception e) { power = e.Message; }
@@ -132,14 +134,14 @@ public partial class MainViewModel : INotifyPropertyChanged
             history.Clear();
             pending.Clear();
             history.AddRange(transactions.History().Select(h => h.Batch));
-            foreach (var c in history.SelectMany(h => h.Pending)) pending.TryAdd(c.Id,c);
+            foreach (var c in history.SelectMany(h => h.Pending)) pending.TryAdd(c.Id, c);
         });
         Display();
     }
 
     void Save(Preferences next)
     {
-        Files.Save(settings,next);
+        Files.Save(settings, next);
         prefs = next;
         Display();
     }
@@ -163,7 +165,7 @@ public partial class MainViewModel : INotifyPropertyChanged
                 _ => Settings()
             };
         }
-        catch (Exception e) { Content = [new Block("ОШИБКА","Данные недоступны",e.Message)]; }
+        catch (Exception e) { Content = [new Block("ОШИБКА", "Данные недоступны", e.Message)]; }
         Notify(nameof(Content));
     }
 
@@ -177,7 +179,7 @@ public partial class MainViewModel : INotifyPropertyChanged
         if (ids.Length == 0) { Tell("Выберите параметры в Custom."); return; }
         var plan = transactions.Preview(ids);
         if (plan.Count == 0) { Tell("Выбранные параметры уже настроены."); return; }
-        string changes = string.Join("\n\n",plan.Select(c =>
+        string changes = string.Join("\n\n", plan.Select(c =>
         {
             var meta = Catalog.All[c.Id];
             return $"{Describe(c)} • {meta.Risk}\n{meta.Description} {meta.Effect}";
@@ -186,16 +188,16 @@ public partial class MainViewModel : INotifyPropertyChanged
         if (!Confirm($"{computer!.OS}\n{power}\n{computer.AntiCheats}\n\n{changes}\n\n{reboot}\nБудет создана точка восстановления и журнал. Применить?")) return;
         try
         {
-            report = await Task.Run(() => transactions.Apply(plan,id == null ? prefs.Profile : "Custom"));
+            report = await Task.Run(() => transactions.Apply(plan, id == null ? prefs.Profile : "Custom"));
             Tell(report + "\n" + reboot);
         }
         finally { await Scan(); }
     }
 
-    ActionItem Rollback(string? id = null) => Do(id == null ? "RESTORE DEFAULTS" : "Откатить",async () =>
+    ActionItem Rollback(string? id = null) => Do(id == null ? "RESTORE DEFAULTS" : "Откатить", async () =>
     {
         var names = pending.Values.Where(c => id == null || c.Id == id).Select(c => $"{Catalog.All[c.Id].Name} → {c.Before}");
-        if (!Confirm("Восстановить значения из журнала?\n" + string.Join("\n",names))) return;
+        if (!Confirm("Восстановить значения из журнала?\n" + string.Join("\n", names))) return;
         try
         {
             report = await Task.Run(() => transactions.Restore(id));
@@ -210,33 +212,33 @@ public partial class MainViewModel : INotifyPropertyChanged
             (t.RequiresReboot ? "ПЕРЕЗАГРУЗКА" : "БЕЗ ПЕРЕЗАГРУЗКИ");
         var actions = new List<ActionItem>();
         var text = $"{t.Description} {t.Effect}\n";
-        if (state.TryGetValue(t.Id,out var c))
+        if (state.TryGetValue(t.Id, out var c))
         {
             var original = pending.GetValueOrDefault(t.Id)?.Before ?? c.Before;
             text += $"Сейчас   {c.Before}     /     Исходное   {original}     /     Цель   {c.After}";
             if (c.Before != c.After && !pending.ContainsKey(t.Id))
             {
-                actions.Add(Do("Применить",() => Optimize(t.Id)));
+                actions.Add(Do("Применить", () => Optimize(t.Id)));
                 if (prefs.Profile == "Custom")
-                    actions.Add(Click(custom.Contains(t.Id) ? "Убрать из профиля" : "Выбрать",() =>
+                    actions.Add(Click(custom.Contains(t.Id) ? "Убрать из профиля" : "Выбрать", () =>
                     {
                         if (!custom.Add(t.Id)) custom.Remove(t.Id);
                         Display();
-                    },custom.Contains(t.Id)));
+                    }, custom.Contains(t.Id)));
             }
             else if (c.Before == c.After) text += "   •   Настроено";
         }
-        else text += unavailable.GetValueOrDefault(t.Id,"Недоступно");
+        else text += unavailable.GetValueOrDefault(t.Id, "Недоступно");
         if (pending.ContainsKey(t.Id)) actions.Add(Rollback(t.Id));
-        return new(tag,t.Name,text,actions.ToArray());
+        return new(tag, t.Name, text, actions.ToArray());
     }
 
     List<object> Dashboard(Machine pc)
     {
-        var modes = new[] {"Safe","Gaming","Custom"}.Select(mode =>
-            Click(mode.ToUpperInvariant() + " MODE",() => Save(prefs with { Profile = mode }),prefs.Profile == mode));
+        var modes = new[] { "Safe", "Gaming", "Custom" }.Select(mode =>
+            Click(mode.ToUpperInvariant() + " MODE", () => Save(prefs with { Profile = mode }), prefs.Profile == mode));
         var count = state.Count(p => p.Value.Before == p.Value.After);
-        var description = string.Join(" • ",Selection.Select(id => Catalog.All[id].Name));
+        var description = string.Join(" • ", Selection.Select(id => Catalog.All[id].Name));
         var blocks = new List<object>
         {
             new Hero($"{prefs.Profile.ToUpperInvariant()} MODE   /   {prefs.Game.ToUpperInvariant()}",
@@ -264,13 +266,14 @@ public partial class MainViewModel : INotifyPropertyChanged
             new Block("ЖУРНАЛ", $"Активных изменений — {pending.Count}",report.Length > 0 ? report : "Откат идёт в обратном порядке. Внешние изменения отмечаются как конфликт.",
                 Rollback(),Click("Открыть журнал",() =>
                 {
-                    if (File.Exists(transactions.LogPath)) Launch(transactions.LogPath);
+                    if (File.Exists(transactions.LogPath))
+                        Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),$"\"{transactions.LogPath}\"");
                     else Tell("Журнал ещё пуст.");
                 }),Click("Папка данных",() => { Directory.CreateDirectory(Files.Root); Launch(Files.Root); }))
         };
         foreach (var batch in history)
-            list.Add(new Block(batch.Profile,$"{batch.Date.LocalDateTime:g} • осталось {batch.Pending.Count}",
-                $"{batch.RestorePoint}\n" + string.Join("\n",batch.Original.Select(Describe))));
+            list.Add(new Block(batch.Profile, $"{batch.Date.LocalDateTime:g} • осталось {batch.Pending.Count}",
+                $"{batch.RestorePoint}\n" + string.Join("\n", batch.Original.Select(Describe))));
         list.AddRange(pending.Keys.Select(k => TweakCard(Catalog.All[k])));
         return list;
     }

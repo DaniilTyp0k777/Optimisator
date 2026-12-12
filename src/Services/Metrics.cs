@@ -77,6 +77,30 @@ public record Frames(double Fps, double Low, double Time, int Count)
 public record Measurement(DateTimeOffset Date, string Profile, string Game, double? RamGb, double? Cpu, double? Gpu,
     PingResult? Ping, Frames? Frames)
 {
+    public static List<Measurement> History(string path) =>
+        File.Exists(path) ? Files.Read<List<Measurement>>(path) : [];
+
+    public async Task AppendAsync(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // Lock a separate file because Files.Save atomically replaces the history.
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var exclusive = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                var history = History(path);
+                history.Add(this);
+                Files.Save(path, history);
+                return;
+            }
+            catch (IOException e) when ((e.HResult & 0xffff) == 32 && attempt < 40)
+            {
+                await Task.Delay(50);
+            }
+        }
+    }
+
     static double? Number(string? s) => double.TryParse(s, out var n) ? n : null;
     public static Measurement Take(Preferences prefs, PingResult? ping, Frames? frames)
     {

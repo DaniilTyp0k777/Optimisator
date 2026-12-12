@@ -278,6 +278,18 @@ public class OptimizerTests
     }
 
     [TestMethod]
+    public async Task ConcurrentMeasurementSavesKeepExistingAndNewEntries()
+    {
+        var path = Path.Combine(root, "measurements.json");
+        var first = new Measurement(DateTimeOffset.Now, "Safe", "CS2", null, null, null, null, null);
+        Files.Save(path, new[] { first });
+        var second = first with { Profile = "Gaming" };
+        var third = first with { Game = "Fortnite" };
+        await Task.WhenAll(Task.Run(() => second.AppendAsync(path)), Task.Run(() => third.AppendAsync(path)));
+        CollectionAssert.AreEquivalent(new[] { first, second, third }, Measurement.History(path));
+    }
+
+    [TestMethod]
     public void RecyclingRequiresShellEvidence()
     {
         var sink = new RecycleProgress();

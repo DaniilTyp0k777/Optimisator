@@ -155,7 +155,7 @@ public partial class MainViewModel
 
     List<object> Benchmarks()
     {
-        var list = File.Exists(measurements) ? Files.Read<List<Measurement>>(measurements) : [];
+        var list = Measurement.History(measurements);
         var result = new List<object>
         {
             new Block("PRESENTMON   /   CSV","Снимок показателей",
@@ -168,8 +168,8 @@ public partial class MainViewModel
                 }),Go("Тест сети","Network"),
                 Do("Сохранить замер",async () =>
                 {
-                    list.Add(await Task.Run(() => Measurement.Take(prefs,ping,frames)));
-                    Files.Save(measurements,list);
+                    var measurement = await Task.Run(() => Measurement.Take(prefs, ping, frames));
+                    await measurement.AppendAsync(measurements);
                     frames = null;
                     ping = null;
                     Display();

@@ -331,6 +331,15 @@ public class OptimizerTests
     }
 
     [TestMethod]
+    public void RecycleBinRejectsSameSizeReplacementWithSameName()
+    {
+        var snapshot = new BinSnapshot(128, 1, [new("tmp1.tmp", "first")]);
+        snapshot.Verify(new BinSnapshot(128, 1, [new("tmp1.tmp", "first")]));
+        var replaced = new BinSnapshot(128, 1, [new("tmp1.tmp", "second")]);
+        Assert.ThrowsException<IOException>(() => snapshot.Verify(replaced));
+    }
+
+    [TestMethod]
     public void CleanupPreviewReadsNativeRecycleBinOnX64()
     {
         var info = NexusOptimizer.Cleanup.Bin();

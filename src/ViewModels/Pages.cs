@@ -14,7 +14,7 @@ public partial class MainViewModel
     Frames? frames;
     readonly string measurements = Path.Combine(Files.Root, "measurements.json");
     List<Candidate>? files;
-    (long Bytes, long Count)? bin;
+    BinSnapshot? bin;
     readonly string verified = Path.Combine(Files.Root, "bios.json");
     string? comparison;
 
@@ -135,16 +135,18 @@ public partial class MainViewModel
                 })));
         }
         if (files.Count == 0) output.Add(new Block("TEMP", "Подходящих файлов нет", "Недоступные папки пропущены."));
-        output.Add(new Block("НЕОБРАТИМО", "Корзина", $"{bin.Value.Count} объектов • {bin.Value.Bytes / 1048576d:N1} МБ на всех дисках. Очистка удаляет также ваши прежние файлы.",
+        var preview = bin;
+        output.Add(new Block("НЕОБРАТИМО", "Корзина", $"{preview.Count} объектов • {preview.Bytes / 1048576d:N1} МБ на всех дисках. Очистка удаляет также ваши прежние файлы.\n" +
+            string.Join("\n", preview.Items.Select(item => item.Name)),
             Open("Просмотреть корзину", "shell:RecycleBinFolder"), Do("Очистить корзину", async () =>
             {
-                if (Cleanup.Bin() != bin) throw new IOException("Содержимое изменилось. Повторите сканирование.");
-                if (!Confirm("Безвозвратно удалить ВСЁ содержимое корзины на всех дисках? Точка восстановления не возвращает личные файлы.")) return;
+                preview.Verify(Cleanup.Bin());
+                if (preview.Count == 0) { Tell("Корзина пуста."); return; }
+                if (!Confirm($"Безвозвратно удалить показанные объекты из корзины ({preview.Count})? Точка восстановления не возвращает личные файлы.")) return;
                 await Task.Run(transactions.Checkpoint);
-                if (Cleanup.Bin() != bin) throw new IOException("Корзина изменилась, повторите проверку.");
                 try
                 {
-                    Cleanup.EmptyBin();
+                    Cleanup.EmptyBin(preview);
                     transactions.Log("Очистка корзины", $"Осталось объектов — {Cleanup.Bin().Count}");
                 }
                 catch (Exception e) { transactions.Log("Корзина", "Ошибка", error: e.Message); throw; }

@@ -4,6 +4,16 @@ using System.Text.RegularExpressions;
 namespace NexusOptimizer;
 
 public record Candidate(string Path, long Bytes, DateTime Modified);
+public record BinItem(string Name, string ShellId);
+public record BinSnapshot(long Bytes, long Count, IReadOnlyList<BinItem> Items)
+{
+    public void Verify(BinSnapshot current)
+    {
+        if (Count != Items.Count || Count != current.Count || Bytes != current.Bytes ||
+            !Items.SequenceEqual(current.Items))
+            throw new IOException("Корзина изменилась или доступна не полностью. Повторите сканирование.");
+    }
+}
 
 public static class Cleanup
 {
@@ -12,17 +22,19 @@ public static class Cleanup
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern int SHQueryRecycleBin(string? root, ref BinInfo result);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern int SHEmptyRecycleBin(IntPtr window, string? root, uint flags);
 
-    public static (long Bytes, long Count) Bin()
+    public static BinSnapshot Bin()
     {
         var info = new BinInfo { Size = (uint)Marshal.SizeOf<BinInfo>() };
         Marshal.ThrowExceptionForHR(SHQueryRecycleBin(null, ref info));
-        return (info.Bytes, info.Items);
+        return new(info.Bytes, info.Items, info.Items == 0 ? [] : ShellRecycle.Items());
     }
 
-    public static void EmptyBin() => Marshal.ThrowExceptionForHR(SHEmptyRecycleBin(IntPtr.Zero, null, 0));
+    public static void EmptyBin(BinSnapshot confirmed)
+    {
+        confirmed.Verify(Bin());
+        ShellRecycle.Delete(confirmed.Items);
+    }
 
     public static readonly string[] Roots = [
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Temp"),

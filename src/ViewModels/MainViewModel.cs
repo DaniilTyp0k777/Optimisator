@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
@@ -63,6 +64,8 @@ public partial class MainViewModel : INotifyPropertyChanged
         }
     }
     public string Access => system.Elevated ? "Администратор" : "Обычный доступ";
+    public string BuildVersion { get; } = "v" + typeof(MainViewModel).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     public ActionItem Refresh { get; }
     public bool Busy { get; private set; }
     public bool Ready => !Busy;

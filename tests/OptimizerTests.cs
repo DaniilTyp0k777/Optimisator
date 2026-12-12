@@ -63,6 +63,20 @@ public class OptimizerTests
     string Restore(string? id = null) => Journal.Restore(id, RestorePlan(id));
 
     [TestMethod]
+    public void StalePreferencesRequireRefreshBeforeSaving()
+    {
+        var path = Path.Combine(root, "settings.json");
+        var initial = Preferences.Load(path);
+        var gaming = initial with { Profile = "Gaming" };
+        initial.SaveIfCurrent(path, gaming);
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            initial.SaveIfCurrent(path, initial with { Game = "Fortnite" }));
+        var refreshed = Preferences.Load(path);
+        refreshed.SaveIfCurrent(path, refreshed with { Game = "Fortnite" });
+        Assert.AreEqual(gaming with { Game = "Fortnite" }, Preferences.Load(path));
+    }
+
+    [TestMethod]
     public void RestoreRejectsChangesAddedAfterConfirmation()
     {
         Apply("glass");

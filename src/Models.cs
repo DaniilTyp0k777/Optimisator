@@ -47,7 +47,23 @@ public static class Catalog
 }
 
 public record Preferences(string? Cs2 = null, string? Fortnite = null, string? Board = null,
-    string? Bios = null, string? Vendor = null, string Profile = "Safe", string Game = "Universal Gaming");
+    string? Bios = null, string? Vendor = null, string Profile = "Safe", string Game = "Universal Gaming")
+{
+    public static Preferences Load(string path)
+    {
+        var saved = File.Exists(path) ? Files.Read<Preferences>(path) : new();
+        return saved.Profile is "Safe" or "Gaming" or "Custom" ? saved : saved with { Profile = "Safe" };
+    }
+
+    public void SaveIfCurrent(string path, Preferences next)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var exclusive = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        if (Load(path) != this)
+            throw new InvalidOperationException("Настройки изменились в другом окне. Нажмите «Обновить» и повторите действие.");
+        Files.Save(path, next);
+    }
+}
 
 public static class Files
 {

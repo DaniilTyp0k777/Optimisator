@@ -189,8 +189,8 @@ public partial class MainViewModel
             Do("Сбросить настройки приложения",async () =>
             {
                 if (!Confirm("Сбросить профиль, пути и введённые данные платы?")) return;
-                custom.Clear();
                 Save(new());
+                custom.Clear();
                 await Scan();
             }))
     ];

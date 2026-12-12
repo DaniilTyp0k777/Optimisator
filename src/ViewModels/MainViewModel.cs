@@ -121,9 +121,7 @@ public partial class MainViewModel : INotifyPropertyChanged
     {
         await Task.Run(() =>
         {
-            prefs = File.Exists(settings) ? Files.Read<Preferences>(settings) : new();
-            if (prefs.Profile is not ("Safe" or "Gaming" or "Custom"))
-                prefs = prefs with { Profile = "Safe" };
+            prefs = Preferences.Load(settings);
             computer = Machine.Scan(prefs);
             try { power = Power.Status(); }
             catch (Exception e) { power = e.Message; }
@@ -144,7 +142,7 @@ public partial class MainViewModel : INotifyPropertyChanged
 
     void Save(Preferences next)
     {
-        Files.Save(settings, next);
+        prefs.SaveIfCurrent(settings, next);
         prefs = next;
         Display();
     }

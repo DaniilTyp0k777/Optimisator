@@ -1,0 +1,112 @@
+[
+  {
+    "Id": "game",
+    "Name": "Windows Game Mode",
+    "Category": "Gaming",
+    "Risk": "Low",
+    "Description": "Включить игровой режим Windows.",
+    "Effect": "Windows учитывает активную игру при распределении ресурсов.",
+    "RequiresReboot": true,
+    "EnabledByDefault": true
+  },
+  {
+    "Id": "dvr",
+    "Name": "Game DVR",
+    "Category": "Gaming",
+    "Risk": "Low",
+    "Description": "Отключить Game DVR для пользователя.",
+    "Effect": "Встроенная запись клипов станет недоступна.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "capture",
+    "Name": "Захват приложений",
+    "Category": "Gaming",
+    "Risk": "Low",
+    "Description": "Отключить захват приложений Xbox.",
+    "Effect": "Уменьшает работу компонентов захвата при игре.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "history",
+    "Name": "Фоновая запись",
+    "Category": "Gaming",
+    "Risk": "Low",
+    "Description": "Выключить сохранение предыдущих моментов.",
+    "Effect": "Снижает нагрузку кодировщика при активной записи.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "bar",
+    "Name": "Кнопка Xbox",
+    "Category": "Gaming",
+    "Risk": "Low",
+    "Description": "Отключить вызов Game Bar кнопкой контроллера.",
+    "Effect": "Предотвращает случайное открытие оверлея. Win+G остаётся доступным.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "glass",
+    "Name": "Прозрачность",
+    "Category": "System",
+    "Risk": "Low",
+    "Description": "Отключить прозрачные поверхности Windows.",
+    "Effect": "Упрощает отрисовку оболочки.",
+    "RequiresReboot": true,
+    "EnabledByDefault": true
+  },
+  {
+    "Id": "animation",
+    "Name": "Анимация окон",
+    "Category": "System",
+    "Risk": "Low",
+    "Description": "Убрать анимацию сворачивания и восстановления.",
+    "Effect": "Сокращает ожидание переходов.",
+    "RequiresReboot": true,
+    "EnabledByDefault": true
+  },
+  {
+    "Id": "taskbar",
+    "Name": "Эффекты панели задач",
+    "Category": "System",
+    "Risk": "Low",
+    "Description": "Отключить анимацию значков панели задач.",
+    "Effect": "Меньше декоративных переходов.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "extensions",
+    "Name": "Советы Windows",
+    "Category": "System",
+    "Risk": "Low",
+    "Description": "Выключить предложения в приложении «Параметры».",
+    "Effect": "Меньше рекомендаций в интерфейсе.",
+    "RequiresReboot": true,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "ultimate",
+    "Name": "Ultimate Performance",
+    "Category": "Power",
+    "Risk": "Medium",
+    "Description": "Переключить схему питания. При необходимости создать копию штатной.",
+    "Effect": "Возможен более быстрый отклик ценой роста нагрева и потребления.",
+    "RequiresReboot": false,
+    "EnabledByDefault": false
+  },
+  {
+    "Id": "parking",
+    "Name": "Core Parking · AC",
+    "Category": "Power",
+    "Risk": "Medium",
+    "Description": "Минимум незапаркованных ядер 100% при питании от сети.",
+    "Effect": "Снижает вероятность задержки пробуждения ядра. Возможен рост температуры.",
+    "RequiresReboot": false,
+    "EnabledByDefault": false
+  }
+]

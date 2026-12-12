@@ -278,6 +278,20 @@ public class OptimizerTests
     }
 
     [TestMethod]
+    public void RecyclingRequiresShellEvidence()
+    {
+        var sink = new RecycleProgress();
+        Assert.ThrowsException<OperationCanceledException>(() => sink.PreDeleteItem(0, IntPtr.Zero));
+        sink.PreDeleteItem(0x80, IntPtr.Zero);
+        sink.PostDeleteItem(0x80, IntPtr.Zero, 0, IntPtr.Zero);
+        Assert.IsFalse(sink.Confirmed);
+        sink.PostDeleteItem(0x80, IntPtr.Zero, -1, new IntPtr(1));
+        Assert.IsFalse(sink.Confirmed);
+        sink.PostDeleteItem(0x80, IntPtr.Zero, 0, new IntPtr(1));
+        Assert.IsTrue(sink.Confirmed);
+    }
+
+    [TestMethod]
     public void CleanupPreviewReadsNativeRecycleBinOnX64()
     {
         var info = NexusOptimizer.Cleanup.Bin();

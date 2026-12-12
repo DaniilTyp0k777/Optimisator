@@ -1,4 +1,3 @@
-using Microsoft.VisualBasic.FileIO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
@@ -68,11 +67,11 @@ public static class Cleanup
                 if (!Eligible(file) || !PlainDirectory(file.DirectoryName!) ||
                     file.Length != candidate.Bytes || file.LastWriteTimeUtc != candidate.Modified)
                     throw new IOException("Файл изменился");
-                FileSystem.DeleteFile(file.FullName, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+                ShellRecycle.Move(file.FullName);
                 moved++;
                 audit.Log("Корзина", candidate.Path);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or COMException)
             {
                 errors.Add($"{candidate.Path} • {e.Message}");
                 audit.Log("Пропуск", candidate.Path, error: e.Message);
